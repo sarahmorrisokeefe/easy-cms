@@ -163,7 +163,7 @@ Add `required: true` to anything except booleans, multi-selects, and links. Opti
 
 **`singleton({ ... })`**: one settings section, like a banner or contact info. `label`, `fields`, optional `description` and `editableBy`.
 
-**Top level**: `name`, `timezone`, `content`, and optional `roles` (the first is the default; roles with `manageUsers` can add and remove people), `brand`, `emailFrom`, `signInNote`, `signInEmail` (your own React Email component), and `ai` (`{ enabled, instructions }`).
+**Top level**: `name`, `timezone`, `content`, and optional `roles` (the first is the default; roles with `manageUsers` can add and remove people), `brand`, `emailFrom`, `signInNote`, `signInEmail` (your own React Email component), and `ai` (`{ enabled, instructions, icon }`; `icon` is the square picture ChatGPT and other assistants show for the connector, defaulting to `brand.logo`).
 
 ## Moving an existing site onto it
 

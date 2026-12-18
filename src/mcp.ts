@@ -3,6 +3,7 @@ import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import type { CmsConfig, CollectionConfig, SingletonConfig } from "./config";
 import { aiInput, fromAi, toAi, type Fields } from "./fields";
 import { errorMessage, type Actor, type Content } from "./content";
+import { siteUrl } from "./auth";
 
 const ok = (text: string, data?: unknown): CallToolResult => ({
   content: [{ type: "text", text: data === undefined ? text : `${text}\n\n${JSON.stringify(data, null, 2)}` }],
@@ -27,8 +28,18 @@ export function buildMcpServer(config: CmsConfig, content: Content, actor: Actor
   const sections = Object.entries(config.content)
     .map(([k, c]) => `${c.label} (${c.kind === "collection" ? "a list" : "settings"})`)
     .join(", ");
+  const site = siteUrl();
+  const iconPath = config.ai?.icon ?? config.brand?.logo;
+  const icon = iconPath ? new URL(iconPath, `${site}/`).toString() : null;
   const server = new McpServer(
-    { name: slug(config.name) || "site", title: `${config.name} website`, version: "1.0.0" },
+    {
+      name: slug(config.name) || "site",
+      title: `${config.name} website`,
+      version: "1.0.0",
+      websiteUrl: site,
+      // Assistants like ChatGPT show this next to the connector's name.
+      ...(icon ? { icons: [{ src: icon, mimeType: mimeOf(icon) }] } : {}),
+    },
     {
       instructions:
         `Edits the ${config.name} website: ${sections}. Times are local to ${tz}. ` +
@@ -158,3 +169,8 @@ export function buildMcpServer(config: CmsConfig, content: Content, actor: Actor
 
   return server;
 }
+
+const mimeOf = (url: string) =>
+  ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml", webp: "image/webp", ico: "image/x-icon" })[
+    url.split("?")[0].split(".").pop()!.toLowerCase()
+  ] ?? "image/png";

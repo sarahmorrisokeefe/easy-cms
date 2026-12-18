@@ -70,6 +70,11 @@ export type CmsConfig<C extends Record<string, ContentConfig> = Record<string, C
     enabled?: boolean;
     /** Extra instructions for AI assistants about this site. */
     instructions?: string;
+    /**
+     * The picture AI assistants show next to this site, like "/icon.png". Use a
+     * square PNG. Defaults to the brand logo.
+     */
+    icon?: string;
   };
   /** Shown on the sign-in page, like "Only directors and booster presidents can sign in." */
   signInNote?: string;
