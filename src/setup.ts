@@ -5,7 +5,7 @@
  */
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import { count } from "drizzle-orm";
+import { and, count, eq, gt, max } from "drizzle-orm";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { drizzle as drizzlePg } from "drizzle-orm/postgres-js";
 import { migrate as migrateNeon } from "drizzle-orm/neon-http/migrator";
@@ -17,10 +17,16 @@ import { createContent, type Actor, type Content } from "./content";
 import { isNeon, schema as s, type DB } from "./db/client";
 
 const MIGRATIONS = fileURLToPath(new URL("../drizzle", import.meta.url));
+// Its own bookkeeping table, so it never mixes with a site's own Drizzle migrations.
+const MIGRATIONS_TABLE = "__easy_cms_migrations";
 
 export type SetupOptions = {
-  /** Runs once, on an empty database, to add starter content. */
-  seed?: (content: Content, actor: Actor) => Promise<void>;
+  /**
+   * Runs once, while easy-cms has no content yet: add starter content, or copy
+   * content over from a site's old tables (`db.execute(sql\`…\`)` works for that).
+   * What it adds isn't written to Recent changes.
+   */
+  seed?: (content: Content, actor: Actor, db: DB) => Promise<void>;
   /**
    * People who can sign in, as "Name|email|role;Name|email|role". Defaults to
    * the ADMINS environment variable. Anyone listed who's missing is added on
@@ -32,11 +38,11 @@ export type SetupOptions = {
 function open(url: string) {
   if (isNeon(url)) {
     const db = drizzleNeon(url, { schema: s });
-    return { db, migrate: () => migrateNeon(db, { migrationsFolder: MIGRATIONS }), close: async () => {} };
+    return { db, migrate: () => migrateNeon(db, { migrationsFolder: MIGRATIONS, migrationsTable: MIGRATIONS_TABLE }), close: async () => {} };
   }
   const client = postgres(url, { max: 1, onnotice: () => {} });
   const db = drizzlePg(client, { schema: s });
-  return { db: db as unknown as DB, migrate: () => migratePg(db, { migrationsFolder: MIGRATIONS }), close: () => client.end() };
+  return { db: db as unknown as DB, migrate: () => migratePg(db, { migrationsFolder: MIGRATIONS, migrationsTable: MIGRATIONS_TABLE }), close: () => client.end() };
 }
 
 /** Parses "Name|email|role;…". Role defaults to the config's first role. */
@@ -78,7 +84,9 @@ export async function setupDatabase(config: CmsConfig, options: SetupOptions = {
       const [{ n: singles }] = await db.select({ n: count() }).from(s.singletonTable);
       if (entries === 0 && singles === 0) {
         const actor: Actor = { name: "Setup", role: Object.keys(rolesOf(config))[0], via: "dashboard" };
-        await options.seed(createContent(config, db), actor);
+        const [{ last }] = await db.select({ last: max(s.activityLog.id) }).from(s.activityLog);
+        await options.seed(createContent(config, db), actor, db);
+        await db.delete(s.activityLog).where(and(gt(s.activityLog.id, last ?? 0), eq(s.activityLog.actorName, "Setup")));
         console.log("[easy-cms] Added starter content.");
       }
     }

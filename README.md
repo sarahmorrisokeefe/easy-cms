@@ -153,17 +153,21 @@ See [`examples/basic/.env.example`](examples/basic/.env.example).
 | `field.select({ options })` | one of the option keys | Options are a list or `{ value: "Label" }` |
 | `field.multiSelect({ options })` | array of option keys | Always an array |
 | `field.date()` | `"YYYY-MM-DD"` | |
-| `field.datetime()` | `Date` | Typed and shown in the config's `timezone` |
+| `field.datetime({ split, sameDayAs })` | `Date` | Typed and shown in the config's `timezone`. `split` shows separate date and time boxes; `sameDayAs: "startsAt"` shows only a time and takes the date from that field |
 | `field.image()` | URL `string` | Shrunk in the browser before upload. AI assistants can't upload |
 | `field.links()` | `{ label, href }[]` | Typed one per line as `Label \| https://…` |
 
 Add `required: true` to anything except booleans, multi-selects, and links. Optional fields read as `null` when empty.
 
-**`collection({ ... })`**: a list. `label`, `singular`, `fields`, plus optional `description`, `titleField`, `summary(item)` (second line in admin lists), `orderBy` (`"manual"` with an Order box, the default, or `{ field, direction }`), and `editableBy` (role names).
+**`collection({ ... })`**: a list. `label`, `singular`, `fields`, plus optional `description`, `titleField`, `summary(item)` (second line in admin lists), `orderBy` (`"manual"` with an Order box, the default, or `{ field, direction }`), `editableBy` (role names), `validate(item)` (return a message to reject a save, like an end time before the start), and `archived(item)` (tucks items like past events under a collapsed "Past" section in the admin).
 
 **`singleton({ ... })`**: one settings section, like a banner or contact info. `label`, `fields`, optional `description` and `editableBy`.
 
-**Top level**: `name`, `timezone`, `content`, and optional `roles` (the first is the default; roles with `manageUsers` can add and remove people), `brand`, `emailFrom`, `signInNote`, and `ai` (`{ enabled, instructions }`).
+**Top level**: `name`, `timezone`, `content`, and optional `roles` (the first is the default; roles with `manageUsers` can add and remove people), `brand`, `emailFrom`, `signInNote`, `signInEmail` (your own React Email component), and `ai` (`{ enabled, instructions }`).
+
+## Moving an existing site onto it
+
+`setupDatabase` is safe on a database that already has better-auth's tables (it keeps your people, sessions, and AI connections), and it tracks its own migrations separately from yours. Its `seed` gets the database too, so it can copy content from your old tables into easy-cms in one SQL statement per table. It only runs while easy-cms has no content, so it happens once. Your old tables are left alone.
 
 ## Reading and writing from code
 
@@ -187,6 +191,5 @@ After changing `src/db/schema.ts`, run `pnpm db:generate` and commit the new fil
 
 ## Not in yet
 
-- Moving BRHS Music onto it. Its event form (one date with a start and end time), Resend email list signup, and mail forwarding are still BRHS-only
 - Rich text, nested lists inside an item, drag-to-reorder, and drafts
 - A published npm package. For now, install from GitHub

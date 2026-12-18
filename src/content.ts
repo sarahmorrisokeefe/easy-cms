@@ -70,6 +70,13 @@ export function createContent(config: CmsConfig, db: DB) {
     }
   }
 
+  /** Runs the collection's own cross-field check. */
+  function check(c: CollectionConfig, values: Record<string, unknown>) {
+    const problem = c.validate?.(values as never);
+    if (problem) throw new Error(problem);
+    return values;
+  }
+
   const sortValue = (v: unknown): number | string => (v instanceof Date ? v.getTime() : typeof v === "number" ? v : String(v ?? ""));
 
   return {
@@ -107,7 +114,7 @@ export function createContent(config: CmsConfig, db: DB) {
     async create(actor: Actor, key: string, input: Record<string, unknown>, sort?: number): Promise<Item> {
       assertCanEdit(actor, key);
       const c = collectionDef(key);
-      const values = objectValidator(c.fields).parse(input);
+      const values = check(c, objectValidator(c.fields).parse(input));
       if (sort === undefined) {
         const [{ top }] = await db.select({ top: max(s.entry.sort) }).from(s.entry).where(eq(s.entry.collection, key));
         sort = (top ?? 0) + 10;
@@ -122,7 +129,7 @@ export function createContent(config: CmsConfig, db: DB) {
     async update(actor: Actor, key: string, id: number, input: Record<string, unknown>, sort?: number): Promise<Item> {
       assertCanEdit(actor, key);
       const c = collectionDef(key);
-      const values = objectValidator(c.fields).parse(input);
+      const values = check(c, objectValidator(c.fields).parse(input));
       const [row] = await db
         .update(s.entry)
         .set({ data: encodeAll(c.fields, values), updatedBy: actor.name, ...(sort === undefined ? {} : { sort }) })

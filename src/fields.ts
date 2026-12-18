@@ -48,6 +48,12 @@ export interface Field<T = unknown, R extends boolean = boolean> extends Base {
   integer?: boolean;
   options?: Record<string, string>;
   default?: unknown;
+  /** datetime: separate date and time boxes. */
+  split?: boolean;
+  /** datetime: only a time box; the date comes from this other datetime field. */
+  sameDayAs?: string;
+  /** datetime with split: label for the date box. */
+  dateLabel?: string;
 }
 
 export type AnyField = Field<any, boolean>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -90,8 +96,14 @@ export const field = {
     make<OptionKey<O>[], true>("multiSelect", { ...o, required: true, options: toOptions(o.options) }),
   /** A calendar day, stored as "YYYY-MM-DD". */
   date: <R extends boolean | undefined = false>(o: Opts<R>) => make<string, R>("date", o),
-  /** A date and time, typed in the site's time zone and returned as a Date. */
-  datetime: <R extends boolean | undefined = false>(o: Opts<R>) => make<Date, R>("datetime", o),
+  /**
+   * A date and time, typed in the site's time zone and returned as a Date.
+   * `split: true` shows separate date and time boxes. `sameDayAs: "startsAt"`
+   * shows only a time box and takes the date from that field, so moving the
+   * start date moves the end with it.
+   */
+  datetime: <R extends boolean | undefined = false>(o: Opts<R> & { split?: boolean; dateLabel?: string; sameDayAs?: string }) =>
+    make<Date, R>("datetime", o),
   /** A photo upload. Holds the photo's public URL. AI assistants can't upload photos. */
   image: <R extends boolean | undefined = false>(o: Opts<R>) => make<string, R>("image", o),
   /** A list of links, typed one per line as "Label | https://…". Always a list. */
@@ -104,7 +116,7 @@ type OptionKey<O> = O extends readonly (infer S)[] ? S : O extends Record<infer 
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const emptyToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
-const isLink = (v: string) => v.startsWith("/") || /^https?:\/\//.test(v) || /^mailto:/.test(v) || /^tel:/.test(v);
+const isLink = (v: string) => v.startsWith("/") || v.startsWith("#") || /^https?:\/\//.test(v) || /^mailto:/.test(v) || /^tel:/.test(v);
 
 /**
  * The zod schema that every write goes through, from the dashboard or an AI
@@ -181,8 +193,21 @@ export function fromForm(f: AnyField, name: string, form: FormData, timezone: st
       return form.getAll(name).map(String);
     case "number":
       return str.trim() === "" ? null : Number(str);
-    case "datetime":
+    case "datetime": {
+      if (f.sameDayAs) {
+        const time = String(form.get(`${name}__time`) ?? "");
+        const startDate = String(form.get(`${f.sameDayAs}__date`) ?? form.get(f.sameDayAs) ?? "").slice(0, 10);
+        return time && startDate ? fromLocalInput(`${startDate}T${time}`, timezone) : null;
+      }
+      if (f.split) {
+        const date = String(form.get(`${name}__date`) ?? "");
+        const time = String(form.get(`${name}__time`) ?? "");
+        if (!date) return null;
+        if (!time) throw new Error(`Add a time for ${lower(f.label)}.`);
+        return fromLocalInput(`${date}T${time}`, timezone);
+      }
       return str ? fromLocalInput(str, timezone) : null;
+    }
     case "links":
       return parseLinks(str);
     default:

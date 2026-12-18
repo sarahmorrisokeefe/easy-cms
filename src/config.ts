@@ -1,3 +1,4 @@
+import type React from "react";
 import type { Fields, Values } from "./fields";
 
 export type Role = {
@@ -27,6 +28,10 @@ export type CollectionConfig<F extends Fields = Fields> = {
   orderBy?: "manual" | { field: keyof F & string; direction?: "asc" | "desc" };
   /** Roles that can edit this. Defaults to everyone who can sign in. */
   editableBy?: string[];
+  /** Checks across fields, like "the end has to be after the start". Return a message to reject the save. */
+  validate?(item: Values<F>): string | null | undefined;
+  /** Items to tuck under a collapsed "Past" section in the admin, like events that are over. */
+  archived?(item: Values<F>): boolean;
 };
 
 export type SingletonConfig<F extends Fields = Fields> = {
@@ -68,6 +73,16 @@ export type CmsConfig<C extends Record<string, ContentConfig> = Record<string, C
   };
   /** Shown on the sign-in page, like "Only directors and booster presidents can sign in." */
   signInNote?: string;
+  /** Your own sign-in email (a React Email component), in place of the built-in one. */
+  signInEmail?: (props: SignInEmailInput) => React.ReactElement;
+};
+
+export type SignInEmailInput = {
+  url: string;
+  siteUrl: string;
+  firstName?: string;
+  /** True when an AI assistant is being connected, not a plain sign-in. */
+  connecting: boolean;
 };
 
 export function collection<const F extends Fields>(c: Omit<CollectionConfig<F>, "kind">): CollectionConfig<F> {

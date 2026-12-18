@@ -134,7 +134,7 @@ function FieldInputs({ cms, fields, values }: { cms: Internal; fields: Fields; v
   return (
     <>
       {rows.map((row) => (
-        <div key={row[0][0]} className={row.length > 1 ? `ecms-row ecms-row-${Math.min(row.length, 3)}` : undefined}>
+        <div key={row[0][0]} className={cells(row) > 1 ? `ecms-row ecms-row-${Math.min(cells(row), 3)}` : undefined}>
           {row.map(([name, f]) => (
             <FieldInput key={name} name={name} f={f} value={values ? values[name] : null} tz={cms.config.timezone} />
           ))}
@@ -144,6 +144,9 @@ function FieldInputs({ cms, fields, values }: { cms: Internal; fields: Fields; v
   );
 }
 
+/** A split date and time takes two cells in a row. */
+const cells = (row: [string, AnyField][]) => row.reduce((n, [, f]) => n + (f.kind === "datetime" && f.split ? 2 : 1), 0);
+
 function FieldInput({ name, f, value, tz }: { name: string; f: AnyField; value: unknown; tz: string }) {
   const v = toFormValue(f, value, tz);
   const hint = f.hint ?? (!f.required && !["boolean", "multiSelect", "links"].includes(f.kind) ? "optional" : undefined);
@@ -152,6 +155,25 @@ function FieldInput({ name, f, value, tz }: { name: string; f: AnyField; value: 
       {f.label} {hint && <span className="ecms-hint">{hint}</span>}
     </span>
   );
+
+  if (f.kind === "datetime" && (f.split || f.sameDayAs)) {
+    const time = (
+      <label className="ecms-field">
+        {label}
+        <input name={`${name}__time`} type="time" className="ecms-input" defaultValue={v.slice(11, 16)} required={f.required} />
+      </label>
+    );
+    if (f.sameDayAs) return time;
+    return (
+      <>
+        <label className="ecms-field">
+          <span className="ecms-label-text">{f.dateLabel ?? "Date"}</span>
+          <input name={`${name}__date`} type="date" className="ecms-input" defaultValue={v.slice(0, 10)} required={f.required} />
+        </label>
+        {time}
+      </>
+    );
+  }
 
   switch (f.kind) {
     case "image":
@@ -319,44 +341,59 @@ async function CollectionPage({ cms, name, c, action, canEdit }: { cms: Internal
       </label>
     );
 
+  const past = c.archived ? items.filter((i) => c.archived!(i as never)) : [];
+  const current = c.archived ? items.filter((i) => !c.archived!(i as never)) : items;
+  // Most recent first among past items.
+  past.reverse();
+
+  const row = (item: Item) => {
+    const title = cms.content.titleOf(c, item);
+    const sub = summaryOf(cms, c, item);
+    return (
+      <details key={item.id} className="ecms-card ecms-item">
+        <summary>
+          <span className="ecms-item-title">
+            <b>{title}</b> {sub && <span className="ecms-muted ecms-small">{sub}</span>}
+          </span>
+          <span className="ecms-open-label">{canEdit ? "Edit" : "View"}</span>
+        </summary>
+        <div className="ecms-item-body">
+          {canEdit ? (
+            <ActionForm action={action} op="save" hidden={{ _key: name, _id: item.id }} submitLabel="Save changes">
+              <FieldInputs cms={cms} fields={c.fields} values={item} />
+              {orderInput(item.sort)}
+            </ActionForm>
+          ) : (
+            <fieldset disabled className="ecms-fieldset">
+              <FieldInputs cms={cms} fields={c.fields} values={item} />
+            </fieldset>
+          )}
+          {canEdit && (
+            <div className="ecms-item-foot">
+              <span className="ecms-muted ecms-small">{item.updatedBy ? `Last edited by ${item.updatedBy}, ${ago(item.updatedAt)}` : null}</span>
+              <DeleteForm action={action} hidden={{ _key: name, _id: item.id }} label={`Delete "${title}"?`} />
+            </div>
+          )}
+        </div>
+      </details>
+    );
+  };
+
   return (
     <div className="ecms-stack">
       <Header title={c.label} intro={c.description} />
       {!canEdit && <ReadOnlyNote cms={cms} c={c} />}
       <div className="ecms-items">
-        {items.map((item) => {
-          const title = cms.content.titleOf(c, item);
-          const sub = summaryOf(cms, c, item);
-          return (
-            <details key={item.id} className="ecms-card ecms-item">
-              <summary>
-                <span className="ecms-item-title">
-                  <b>{title}</b> {sub && <span className="ecms-muted ecms-small">{sub}</span>}
-                </span>
-                <span className="ecms-open-label">{canEdit ? "Edit" : "View"}</span>
-              </summary>
-              <div className="ecms-item-body">
-                {canEdit ? (
-                  <ActionForm action={action} op="save" hidden={{ _key: name, _id: item.id }} submitLabel="Save changes">
-                    <FieldInputs cms={cms} fields={c.fields} values={item} />
-                    {orderInput(item.sort)}
-                  </ActionForm>
-                ) : (
-                  <fieldset disabled className="ecms-fieldset">
-                    <FieldInputs cms={cms} fields={c.fields} values={item} />
-                  </fieldset>
-                )}
-                {canEdit && (
-                  <div className="ecms-item-foot">
-                    <span className="ecms-muted ecms-small">{item.updatedBy ? `Last edited by ${item.updatedBy}, ${ago(item.updatedAt)}` : null}</span>
-                    <DeleteForm action={action} hidden={{ _key: name, _id: item.id }} label={`Delete "${title}"?`} />
-                  </div>
-                )}
-              </div>
-            </details>
-          );
-        })}
-        {items.length === 0 && <p className="ecms-muted">Nothing here yet.</p>}
+        {current.map(row)}
+        {past.length > 0 && (
+          <details className="ecms-past">
+            <summary>
+              Past ({past.length})
+            </summary>
+            <div className="ecms-items">{past.map(row)}</div>
+          </details>
+        )}
+        {current.length === 0 && <p className="ecms-muted">Nothing here yet.</p>}
         {canEdit && (
           <details className="ecms-card ecms-item ecms-add">
             <summary>+ Add {article(c.singular)}</summary>

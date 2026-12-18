@@ -112,6 +112,8 @@
 .ecms-item[open] .ecms-open-label { visibility: hidden; }
 .ecms-item-body { border-top: 1px solid var(--ecms-line); padding: 16px; display: grid; gap: 12px; }
 .ecms-item-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px dashed var(--ecms-line); padding-top: 12px; }
+.ecms-past > summary { cursor: pointer; font-weight: 650; color: var(--ecms-muted); padding: 6px 2px; }
+.ecms-past[open] > summary { margin-bottom: 8px; }
 .ecms-add { border-style: dashed; border-width: 2px; }
 .ecms-add > summary { font-weight: 650; color: var(--ecms-dark); }
 

@@ -52,7 +52,9 @@ export function createAuth(config: CmsConfig, db: DB) {
             from,
             to: email,
             subject: connecting ? `Finish connecting your AI assistant to ${config.name}` : `Your ${config.name} sign-in link`,
-            react: SignInEmail({ url, siteName: config.name, siteUrl: SITE_URL, logo: brand.logo, accent: brand.accent, accentText: brand.accentText, dark: brand.dark, firstName, connecting }),
+            react: config.signInEmail
+              ? config.signInEmail({ url, siteUrl: SITE_URL, firstName, connecting })
+              : SignInEmail({ url, siteName: config.name, siteUrl: SITE_URL, logo: brand.logo, accent: brand.accent, accentText: brand.accentText, dark: brand.dark, firstName, connecting }),
             text: `${firstName ? `Hi ${firstName}, use` : "Use"} this link to sign in to the ${config.name} admin. It works once and expires in 15 minutes.\n\n${url}\n\nIf you didn't ask for this, you can ignore it.`,
           });
           if (error) throw new Error(`Could not send sign-in email: ${error.message}`);
