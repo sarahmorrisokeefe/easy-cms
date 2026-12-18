@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "../actions";
 
 type Action = (prev: FormState, form: FormData) => Promise<FormState>;
@@ -38,12 +38,22 @@ export function ActionForm({
   submitValue?: string;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
+  const formRef = useRef<HTMLFormElement>(null);
+  // After a successful save, show the saved values (and clear "add" forms).
+  // After an error, keep what the person typed so they can fix it.
+  useEffect(() => {
+    if (state.message && !state.error) formRef.current?.reset();
+  }, [state]);
   return (
     <form
-      action={formAction}
+      ref={formRef}
       className={className}
       onSubmit={(e) => {
-        if (confirmText && !window.confirm(confirmText)) e.preventDefault();
+        e.preventDefault();
+        if (confirmText && !window.confirm(confirmText)) return;
+        const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+        const form = new FormData(e.currentTarget, submitter);
+        startTransition(() => formAction(form));
       }}
     >
       <input type="hidden" name="_op" value={op} />
