@@ -514,17 +514,39 @@ async function AiPage({ cms, action }: { cms: Internal; action: Action }) {
         <p>
           Once connected, you can ask your assistant to make changes, like &ldquo;add the spring concert on May 8 at 7 PM&rdquo;, and it updates the site. It asks you to confirm before it changes anything.
         </p>
+        <p>
+          You&apos;ll need this address:
+          <code className="ecms-code">{cms.mcpResource}</code>
+        </p>
+        <h3>ChatGPT</h3>
         <ol className="ecms-steps">
           <li>
-            In ChatGPT, open <b>Settings</b>, then <b>Apps &amp; Connectors</b>, and add a custom connector (you may need to turn on developer mode first). In Claude, open <b>Settings</b>, then <b>Connectors</b>, and add a custom connector.
+            Open ChatGPT&apos;s settings and find the option to add a custom connector or MCP server (you may need to turn on developer mode first). You&apos;ll see a screen called <b>Connect to a custom MCP</b>.
           </li>
           <li>
-            Name it <b>{cms.config.name}</b> and paste this address:
-            <code className="ecms-code">{cms.mcpResource}</code>
+            <b>Name</b>: type <b>{cms.config.name}</b>.
           </li>
-          <li>Pick OAuth if it asks, then connect. You&apos;ll land on this site&apos;s sign-in page.</li>
+          <li>
+            <b>Type</b>: choose <b>Streamable HTTP</b>, not STDIO. The form changes to ask for a URL.
+          </li>
+          <li>
+            <b>URL</b>: paste the address above. Leave any token, header, or environment variable boxes empty.
+          </li>
+          <li>Save. ChatGPT sends you to this site&apos;s sign-in page (if it asks how to authenticate, pick OAuth).</li>
           <li>
             Open the sign-in link from your email in the same browser, then press <b>Allow</b>.
+          </li>
+        </ol>
+        <h3>Claude</h3>
+        <ol className="ecms-steps">
+          <li>
+            Open <b>Settings</b>, then <b>Connectors</b>, and choose to add a custom connector.
+          </li>
+          <li>
+            Name it <b>{cms.config.name}</b>, paste the address above as the URL, and add it.
+          </li>
+          <li>
+            Press <b>Connect</b>, open the sign-in link from your email in the same browser, then press <b>Allow</b>.
           </li>
         </ol>
         <p className="ecms-muted ecms-small">Changes made this way show up under Recent changes on the dashboard, marked as AI.</p>

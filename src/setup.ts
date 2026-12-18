@@ -16,6 +16,10 @@ import { rolesOf } from "./config";
 import { createContent, type Actor, type Content } from "./content";
 import { isNeon, schema as s, type DB } from "./db/client";
 
+export type { Content, Actor, DB };
+/** For raw SQL in a seed or import: `await db.execute(sql\`…\`)`. */
+export { sql } from "drizzle-orm";
+
 const MIGRATIONS = fileURLToPath(new URL("../drizzle", import.meta.url));
 // Its own bookkeeping table, so it never mixes with a site's own Drizzle migrations.
 const MIGRATIONS_TABLE = "__easy_cms_migrations";
