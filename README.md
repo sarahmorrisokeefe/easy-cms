@@ -153,7 +153,7 @@ See [`examples/basic/.env.example`](examples/basic/.env.example).
 | `field.select({ options })` | one of the option keys | Options are a list or `{ value: "Label" }` |
 | `field.multiSelect({ options })` | array of option keys | Always an array |
 | `field.date()` | `"YYYY-MM-DD"` | |
-| `field.datetime({ split, sameDayAs })` | `Date` | Typed and shown in the config's `timezone`. `split` shows separate date and time boxes; `sameDayAs: "startsAt"` shows only a time and takes the date from that field |
+| `field.datetime({ split, sameDayAs })` | `Date` | Typed and shown in the config's `timezone`. `split` shows separate date and time boxes; `sameDayAs: "startsAt"` shows only a time and takes the date from that field. `allDayWhen: "allDay"` (naming a boolean field) switches both to dates only while that box is checked, for trips and camps: the start becomes the first day from midnight and the end the last day until 11:59 PM; `allDayLabel` names the date box in that mode |
 | `field.image()` | URL `string` | Shrunk in the browser before upload. AI assistants can't upload |
 | `field.links()` | `{ label, href }[]` | Typed one per line as `Label \| https://…` |
 

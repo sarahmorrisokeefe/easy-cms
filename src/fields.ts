@@ -54,6 +54,14 @@ export interface Field<T = unknown, R extends boolean = boolean> extends Base {
   sameDayAs?: string;
   /** datetime with split: label for the date box. */
   dateLabel?: string;
+  /**
+   * datetime: name of a boolean field that turns this into whole days. When it's
+   * on, only dates are asked: a split field becomes the first day (from midnight)
+   * and a sameDayAs field becomes the last day (to 11:59 PM).
+   */
+  allDayWhen?: string;
+  /** datetime with allDayWhen: label for the date box in whole-day mode, like "First day". */
+  allDayLabel?: string;
 }
 
 export type AnyField = Field<any, boolean>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -102,7 +110,9 @@ export const field = {
    * shows only a time box and takes the date from that field, so moving the
    * start date moves the end with it.
    */
-  datetime: <R extends boolean | undefined = false>(o: Opts<R> & { split?: boolean; dateLabel?: string; sameDayAs?: string }) =>
+  datetime: <R extends boolean | undefined = false>(
+    o: Opts<R> & { split?: boolean; dateLabel?: string; sameDayAs?: string; allDayWhen?: string; allDayLabel?: string },
+  ) =>
     make<Date, R>("datetime", o),
   /** A photo upload. Holds the photo's public URL. AI assistants can't upload photos. */
   image: <R extends boolean | undefined = false>(o: Opts<R>) => make<string, R>("image", o),
@@ -194,6 +204,10 @@ export function fromForm(f: AnyField, name: string, form: FormData, timezone: st
     case "number":
       return str.trim() === "" ? null : Number(str);
     case "datetime": {
+      if (f.allDayWhen && (form.get(f.allDayWhen) === "on" || form.get(f.allDayWhen) === "true")) {
+        const date = String(form.get(`${name}__date`) ?? "").slice(0, 10);
+        return date ? fromLocalInput(`${date}T${f.sameDayAs ? "23:59" : "00:00"}`, timezone) : null;
+      }
       if (f.sameDayAs) {
         const time = String(form.get(`${name}__time`) ?? "");
         const startDate = String(form.get(`${f.sameDayAs}__date`) ?? form.get(f.sameDayAs) ?? "").slice(0, 10);
@@ -284,7 +298,8 @@ export function aiInput(f: AnyField, timezone: string): z.ZodType | null {
       return d(f.required ? z.string().regex(/^\d{4}-\d{2}-\d{2}$/) : z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), "YYYY-MM-DD");
     case "datetime": {
       const t = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Use YYYY-MM-DDTHH:mm");
-      return d(f.required ? t : t.nullable(), `Local time in ${timezone} as YYYY-MM-DDTHH:mm`);
+      const whole = f.allDayWhen ? `When ${f.allDayWhen} is true only the date counts (${f.sameDayAs ? "the last day" : "the first day"}); use T00:00` : "";
+      return d(f.required ? t : t.nullable(), [`Local time in ${timezone} as YYYY-MM-DDTHH:mm`, whole].filter(Boolean).join(". "));
     }
     case "links":
       return d(z.array(z.object({ label: z.string(), href: z.string() })));

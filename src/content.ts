@@ -5,6 +5,7 @@ import { rolesOf } from "./config";
 import { decode, encode, objectValidator, type AnyField, type Fields } from "./fields";
 import type { DB } from "./db/client";
 import { schema as s } from "./db/client";
+import { fromLocalInput, toLocalInput } from "./dates";
 
 /** Who made a change, and where from. Shown in the dashboard's Recent changes. */
 export type Actor = { name: string; role: string; via: "dashboard" | "ai" };
@@ -72,6 +73,14 @@ export function createContent(config: CmsConfig, db: DB) {
 
   /** Runs the collection's own cross-field check. */
   function check(c: CollectionConfig, values: Record<string, unknown>) {
+    // Whole-day ranges run from midnight of the first day to 11:59 PM of the last,
+    // whoever sent them (the form already does this; AI assistants may send any time).
+    for (const [name, f] of Object.entries(c.fields as Fields)) {
+      if (f.kind !== "datetime" || !f.allDayWhen || values[f.allDayWhen] !== true) continue;
+      const end = !!f.sameDayAs;
+      const v = (values[name] ?? (end ? values[f.sameDayAs!] : null)) as Date | null;
+      if (v instanceof Date) values[name] = fromLocalInput(`${toLocalInput(v, config.timezone).slice(0, 10)}T${end ? "23:59" : "00:00"}`, config.timezone);
+    }
     const problem = c.validate?.(values as never);
     if (problem) throw new Error(problem);
     return values;

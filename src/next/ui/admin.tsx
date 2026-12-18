@@ -124,6 +124,7 @@ const article = (w: string) => (/^[aeiou]/i.test(w) ? `an ${w}` : `a ${w}`);
 /* ---------- Fields ---------- */
 
 function FieldInputs({ cms, fields, values }: { cms: Internal; fields: Fields; values: Record<string, unknown> | null }) {
+  const switches = new Set(Object.values(fields).flatMap((f) => (f.allDayWhen ? [f.allDayWhen] : [])));
   // Fields that share a `row` sit side by side.
   const rows: [string, AnyField][][] = [];
   for (const entry of Object.entries(fields)) {
@@ -136,7 +137,7 @@ function FieldInputs({ cms, fields, values }: { cms: Internal; fields: Fields; v
       {rows.map((row) => (
         <div key={row[0][0]} className={cells(row) > 1 ? `ecms-row ecms-row-${Math.min(cells(row), 3)}` : undefined}>
           {row.map(([name, f]) => (
-            <FieldInput key={name} name={name} f={f} value={values ? values[name] : null} tz={cms.config.timezone} />
+            <FieldInput key={name} name={name} f={f} value={values ? values[name] : null} tz={cms.config.timezone} switches={switches} />
           ))}
         </div>
       ))}
@@ -147,7 +148,7 @@ function FieldInputs({ cms, fields, values }: { cms: Internal; fields: Fields; v
 /** A split date and time takes two cells in a row. */
 const cells = (row: [string, AnyField][]) => row.reduce((n, [, f]) => n + (f.kind === "datetime" && f.split ? 2 : 1), 0);
 
-function FieldInput({ name, f, value, tz }: { name: string; f: AnyField; value: unknown; tz: string }) {
+function FieldInput({ name, f, value, tz, switches }: { name: string; f: AnyField; value: unknown; tz: string; switches?: Set<string> }) {
   const v = toFormValue(f, value, tz);
   const hint = f.hint ?? (!f.required && !["boolean", "multiSelect", "links"].includes(f.kind) ? "optional" : undefined);
   const label = (
@@ -157,17 +158,40 @@ function FieldInput({ name, f, value, tz }: { name: string; f: AnyField; value: 
   );
 
   if (f.kind === "datetime" && (f.split || f.sameDayAs)) {
+    // With allDayWhen, both versions are rendered and CSS shows one, following the checkbox.
+    const both = !!f.allDayWhen;
+    const timed = both ? "ecms-timed" : undefined;
     const time = (
-      <label className="ecms-field">
+      <label className={["ecms-field", timed].filter(Boolean).join(" ")}>
         {label}
-        <input name={`${name}__time`} type="time" className="ecms-input" defaultValue={v.slice(11, 16)} required={f.required} />
+        <input name={`${name}__time`} type="time" className="ecms-input" defaultValue={v.slice(11, 16)} required={f.required && !both} />
       </label>
     );
-    if (f.sameDayAs) return time;
+    if (f.sameDayAs) {
+      if (!both) return time;
+      return (
+        <>
+          {time}
+          <label className="ecms-field ecms-allday">
+            <span className="ecms-label-text">{f.allDayLabel ?? f.label}</span>
+            <input name={`${name}__date`} type="date" className="ecms-input" defaultValue={v.slice(0, 10)} />
+          </label>
+        </>
+      );
+    }
     return (
       <>
         <label className="ecms-field">
-          <span className="ecms-label-text">{f.dateLabel ?? "Date"}</span>
+          <span className="ecms-label-text">
+            {both ? (
+              <>
+                <span className="ecms-timed">{f.dateLabel ?? "Date"}</span>
+                <span className="ecms-allday">{f.allDayLabel ?? "First day"}</span>
+              </>
+            ) : (
+              (f.dateLabel ?? "Date")
+            )}
+          </span>
           <input name={`${name}__date`} type="date" className="ecms-input" defaultValue={v.slice(0, 10)} required={f.required} />
         </label>
         {time}
@@ -181,7 +205,7 @@ function FieldInput({ name, f, value, tz }: { name: string; f: AnyField; value: 
     case "boolean":
       return (
         <label className="ecms-check">
-          <input type="checkbox" name={name} defaultChecked={value === true || (value == null && f.default === true)} /> {f.label}
+          <input type="checkbox" name={name} data-ecms-switch={switches?.has(name) ? "" : undefined} defaultChecked={value === true || (value == null && f.default === true)} /> {f.label}
           {f.hint && <span className="ecms-hint"> {f.hint}</span>}
         </label>
       );
