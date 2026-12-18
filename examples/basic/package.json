@@ -1,0 +1,24 @@
+{
+  "name": "example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 4330",
+    "build": "tsx --env-file-if-exists=.env.local scripts/setup-db.ts && next build",
+    "start": "next start --port 4330",
+    "db:setup": "tsx --env-file-if-exists=.env.local scripts/setup-db.ts"
+  },
+  "dependencies": {
+    "easy-cms": "workspace:*",
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tsx": "^4.23.16",
+    "typescript": "^5"
+  }
+}

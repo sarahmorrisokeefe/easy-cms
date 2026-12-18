@@ -1,0 +1,9 @@
+packages:
+  - "examples/*"
+allowBuilds:
+  esbuild: true
+  sharp: false
+  unrs-resolver: false
+minimumReleaseAgeExclude:
+  - '@modelcontextprotocol/core@2.6.0'
+  - '@modelcontextprotocol/server@2.6.0'
