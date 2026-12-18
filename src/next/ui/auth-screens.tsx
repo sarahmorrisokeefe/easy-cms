@@ -186,8 +186,20 @@ async function ConsentBody({ cms, searchParams, action }: ScreenProps & { cms: I
         <li>Every change shows up under Recent changes on your dashboard, marked as made with AI</li>
         <li>It can&apos;t add or remove people who sign in, or upload photos</li>
       </ul>
-      {returnsTo && <p className="ecms-muted ecms-small">After you choose, you&apos;ll go back to {returnsTo}.</p>}
+      {returnsTo && (
+        <p className="ecms-muted ecms-small">
+          {isLoopback(returnsTo)
+            ? "After you choose, you'll go back to the app on this computer."
+            : <>After you choose, you&apos;ll go back to {returnsTo}.</>}
+        </p>
+      )}
       <p className="ecms-muted ecms-small">You can disconnect it any time under AI assistant in the dashboard.</p>
     </ActionForm>
   );
+}
+
+/** Desktop apps finish signing in through a page on the same computer, like 127.0.0.1:53682. */
+function isLoopback(host: string) {
+  const name = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
+  return name === "localhost" || name === "::1" || /^127\./.test(name);
 }
